@@ -1,0 +1,325 @@
+﻿<!doctype html>
+<!--
+星际手记：只有 index.html、style.css、app.js，均为 UTF-8 文本。
+先解压 ZIP，再在 VS Code“文件 → 打开文件夹”。不要把 ZIP 当作文本打开。
+index.html = 页面内容；style.css = 样式与内嵌缩略图；app.js = 交互、数据、MediaPipe。
+无需安装 Node/npm 或构建：安装 VS Code Live Server，右键 index.html → Open with Live Server。
+双击 index.html 可用鼠标预览；摄像头请使用 Chrome/Edge + localhost 或 HTTPS。
+MediaPipe 库、WASM 与手部模型在线下载，需要联网；摄像头画面不上传。
+Cloudflare Pages：上传这三个文件所在文件夹，index.html 应在部署根目录。
+Git 部署：框架 None，构建命令 exit 0，输出目录 .（三个文件所在目录）。
+网页“操作指南”含运行说明，“数据与素材来源”含授权说明。
+-->
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#080e17" />
+    <meta
+      name="description"
+      content="伸出双手，探索太阳系。支持摄像头手势、鼠标与触屏的二维行星交互图鉴。"
+    />
+    <title>星际手记 · 2D SOLAR ATLAS</title>
+    <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iMTIiIGZpbGw9IiMwYTE0MjAiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiM4OWU3ZGMiIHN0cm9rZS13aWR0aD0iMS42Ij48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIxMCIvPjxlbGxpcHNlIGN4PSIyNCIgY3k9IjI0IiByeD0iMjEiIHJ5PSI3IiB0cmFuc2Zvcm09InJvdGF0ZSgtMzUgMjQgMjQpIi8+PC9nPjwvc3ZnPgo=" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="星际手记首页"
+        ><svg viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="10" />
+          <ellipse
+            cx="22"
+            cy="22"
+            rx="21"
+            ry="7"
+            transform="rotate(-35 22 22)"
+          />
+          <circle cx="35" cy="10" r="2" class="brand-dot" /></svg
+        ><span>星际手记<small>SOLAR ATLAS · 2D</small></span></a
+      >
+      <div class="header-caption">
+        <span class="live-dot"></span> 太阳系观测站
+        <span class="mono muted"> / 01</span>
+      </div>
+      <nav class="header-actions">
+        <button id="helpBtn" class="text-button">操作指南 <span>?</span></button
+        ><button id="cameraBtn" class="primary" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="6" width="12" height="12" rx="3" />
+            <path d="m15 10 6-3v10l-6-3z" /></svg
+          ><span>开启手势探索</span>
+        </button>
+      </nav>
+    </header>
+    <main class="workspace">
+      <section class="observatory" aria-label="二维太阳系观测区">
+        <div class="scene-heading">
+          <div class="eyebrow">
+            <span class="short-line"></span> A TWO-DIMENSIONAL COSMIC JOURNEY
+          </div>
+          <h1 id="sceneTitle">把宇宙，握在手中。</h1>
+          <p id="sceneSubtitle">在平面星图中，探索八大行星。</p>
+        </div>
+        <div
+          id="scene"
+          tabindex="0"
+          role="img"
+          aria-label="可拖动平移、滚轮缩放的二维太阳系"
+        >
+          <div id="labels" aria-hidden="true"></div>
+        </div>
+        <div id="sceneLoading" class="loading-state">
+          <span class="loader"></span>
+          <p>正在点亮星空…</p>
+        </div>
+        <div class="view-switch" role="group" aria-label="观察视角">
+          <button id="overviewBtn" class="active" data-dwell>太阳系全景</button
+          ><button id="topViewBtn" data-dwell>画布居中</button>
+        </div>
+        <div class="scene-tools">
+          <button id="zoomInBtn" title="放大" aria-label="放大" data-dwell>
+            ＋</button
+          ><button id="zoomOutBtn" title="缩小" aria-label="缩小" data-dwell>
+            −</button
+          ><span></span
+          ><button
+            id="resetBtn"
+            title="重置当前视角"
+            aria-label="重置当前视角"
+            data-dwell
+          >
+            ↺
+          </button>
+        </div>
+        <div class="scene-coordinate">
+          <span class="crosshair">＋</span
+          ><span id="viewLabel">SOL SYSTEM / 2D 平面观测</span>
+        </div>
+        <div class="scale-label">
+          <span id="zoomValue">1.00×</span><span class="scale-ticks"></span
+          ><small>视觉缩放</small>
+        </div>
+        <section
+          id="cameraPanel"
+          class="camera-panel"
+          hidden
+          aria-label="手势识别预览"
+        >
+          <div class="camera-header">
+            <span><i class="live-dot"></i> HAND TRACKING</span
+            ><button
+              id="stopCameraBtn"
+              aria-label="关闭摄像头"
+              title="关闭摄像头"
+            >
+              ×
+            </button>
+          </div>
+          <div class="video-wrap">
+            <video id="webcam" autoplay muted playsinline></video
+            ><canvas id="handCanvas"></canvas>
+            <div class="camera-corners"></div>
+          </div>
+          <div class="camera-feedback">
+            <span id="handCount">等待手部</span
+            ><span id="gestureState">正在准备</span>
+          </div>
+        </section>
+        <div class="interaction-hint" id="interactionHint">
+          <span>↔</span> 拖动画布 <i>·</i> 滚轮缩放 <i>·</i> 点击行星探索
+        </div>
+      </section>
+      <aside class="info-panel" aria-label="天体档案">
+        <div class="panel-kicker">
+          <span>天体档案</span
+          ><span class="mono" id="archiveNumber">SYS — 00</span>
+        </div>
+        <div class="planet-heading">
+          <span class="category" id="planetCategory">我们的宇宙邻里</span>
+          <h2 id="planetName">太阳系</h2>
+          <div class="english-name" id="planetEnglish">THE SOLAR SYSTEM</div>
+        </div>
+        <div class="info-tabs" role="tablist" aria-label="档案分类">
+          <button
+            role="tab"
+            aria-selected="true"
+            id="overviewTab"
+            aria-controls="tabContent"
+            data-dwell
+          >
+            概览</button
+          ><button
+            role="tab"
+            aria-selected="false"
+            id="factsTab"
+            aria-controls="tabContent"
+            data-dwell
+          >
+            探索笔记
+          </button>
+        </div>
+        <div id="tabContent" role="tabpanel" aria-labelledby="overviewTab">
+          <p id="planetDescription" class="description"></p>
+          <div id="planetStats" class="stats-grid"></div>
+          <div class="discovery">
+            <div class="eyebrow">值得留意 / FIELD NOTE</div>
+            <p id="planetFact"></p>
+          </div>
+        </div>
+        <div class="panel-bottom">
+          <button id="exploreBtn" class="outline-button" data-dwell>
+            近观地球 <span>↗</span>
+          </button>
+          <p class="data-note">
+            科普可视化 · 2D 示意图，大小、距离与运动不按真实比例。
+          </p>
+          <button id="sourceBtn" class="source-link">数据与素材来源</button>
+        </div>
+      </aside>
+    </main>
+    <footer class="mission-control">
+      <div class="dock-heading">
+        <span>选择你的下一站</span
+        ><span class="mono">DESTINATIONS <span class="muted"> / 08</span></span
+        ><span class="dock-tip">点击行星，进入近观</span>
+      </div>
+      <nav id="planetDock" class="planet-dock" aria-label="选择行星"></nav>
+      <div class="playback">
+        <div class="status-text">
+          <span class="live-dot"></span
+          ><span id="systemStatus" role="status">观测系统就绪</span>
+        </div>
+        <div class="playback-controls">
+          <button id="pauseBtn" aria-pressed="false" data-dwell>
+            Ⅱ <span>暂停运行</span></button
+          ><label for="speedSelect">演示速度</label
+          ><select id="speedSelect">
+            <option value="0.3">0.3×</option>
+            <option value="1" selected>1×</option>
+            <option value="3">3×</option>
+            <option value="8">8×</option></select
+          ><button id="labelsBtn" aria-pressed="true">
+            标签 <span>开</span>
+          </button>
+        </div>
+        <span class="footer-note">向更远的地方，再靠近一点。</span>
+      </div>
+    </footer>
+    <div id="handCursor" class="hand-cursor" hidden>
+      <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" /></svg
+      ><span></span>
+    </div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <dialog id="helpDialog">
+      <div class="dialog-top">
+        <span class="eyebrow">EXPLORER'S GUIDE</span
+        ><button data-close aria-label="关闭操作指南">×</button>
+      </div>
+      <h2>用双手，开启探索。</h2>
+      <p class="dialog-lead">
+        点击「开启手势探索」并允许摄像头访问。保持手掌完整入镜，光线充足时识别更稳定。
+      </p>
+      <div class="gesture-grid">
+        <article>
+          <div class="gesture-symbol">← <span>✋ ✋</span> →</div>
+          <h3>双手拉开 / 合拢</h3>
+          <p>
+            两只手同时入镜；拉开双手放大，合拢双手缩小。松开后保留当前大小。
+          </p>
+        </article>
+        <article>
+          <div class="gesture-symbol">👌 ↔</div>
+          <h3>单手捏合拖动</h3>
+          <p>只保留一只手入镜，拇指与食指捏合后移动，拖动平面画布。</p>
+        </article>
+        <article>
+          <div class="gesture-symbol">☝ <span>◉</span></div>
+          <h3>食指悬停选择</h3>
+          <p>
+            单手张开拇指与食指，移动食指控制光标；在行星或标记按钮上停留约 1.2
+            秒触发。
+          </p>
+        </article>
+      </div>
+      <div class="guide-bottom">
+        <p>
+          <b>鼠标 / 触屏</b>　拖动画布 · 滚轮 / 双指缩放 · 点击行星<br /><b
+            >键盘</b
+          >　数字 1–8 选择行星 · 0 全景 · 空格暂停 · ＋ / − 缩放 · R 重置
+        </p>
+        <p class="muted">
+          摄像头画面仅在当前设备处理，不录制、不上传。关闭面板或切换到后台会停止摄像头；返回后可重新开启。
+        </p>
+      </div>
+      <details class="setup-guide">
+        <summary>打开、部署与识别排查</summary>
+        <p><b>VS Code：</b>先解压压缩包，再打开整个文件夹，安装 Live Server，右键 index.html 选择 Open with Live Server。无需 npm install。</p>
+        <p><b>Cloudflare Pages：</b>上传包含 index.html、style.css、app.js 的文件夹。index.html 应在部署根目录。Git 部署可选择框架 None、构建命令 exit 0、输出目录 .。</p>
+        <p><b>手势识别：</b>使用 Chrome 或 Edge，在 localhost 或 HTTPS 页面允许摄像头。MediaPipe 会下载识别库、WASM 与模型，首次需等待；无网络仍可用鼠标和触屏浏览。如下载失败，请检查 jsDelivr、unpkg 与 storage.googleapis.com 的访问情况。</p>
+        <p>页面源码只使用 HTML、CSS、JavaScript。WASM 与手部模型属于 MediaPipe 在线运行依赖，不是编辑用源码。所有摄像头帧只在当前设备中分析。</p>
+      </details>
+      <button class="primary dialog-start" data-close>
+        准备好了，开始探索
+      </button>
+    </dialog>
+    <dialog id="sourcesDialog">
+      <div class="dialog-top">
+        <span class="eyebrow">CREDITS & SOURCES</span
+        ><button data-close aria-label="关闭来源说明">×</button>
+      </div>
+      <h2>让好奇，有据可循。</h2>
+      <p>
+        数值主要参考 NASA Planetary Fact
+        Sheet。直径为赤道直径；公转时间以地球日或地球年表示；距离为平均日距近似值。
+      </p>
+      <ul>
+        <li>
+          <a
+            href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
+            target="_blank"
+            rel="noopener"
+            >NASA · Planetary Fact Sheet</a
+          >
+        </li>
+        <li>
+          <a
+            href="https://science.nasa.gov/solar-system/"
+            target="_blank"
+            rel="noopener"
+            >NASA Science · Solar System</a
+          >
+        </li>
+        <li>
+          <a
+            href="https://www.solarsystemscope.com/textures/"
+            target="_blank"
+            rel="noopener"
+            >行星贴图：Solar System Scope / INOVE</a
+          >，<a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noopener"
+            >CC BY 4.0</a
+          >。原贴图已缩小、转换为 WebP 并嵌入 CSS，用于导航缩略图；主画布为程序绘制的二维示意插画。
+        </li>
+        <li>
+          渲染：原生 Canvas 2D（平面绘图）<br />识别：MediaPipe Tasks Vision
+          0.10.14（Apache 2.0），识别库与模型联网下载
+        </li>
+      </ul>
+      <p class="muted">
+        星空、轨道位置、大小与公转速度为教学演示，不用于天文定位。太阳是恒星，不计入八大行星；冥王星属于矮行星。
+      </p>
+    </dialog>
+    <noscript
+      ><p class="noscript">
+        请启用 JavaScript 以运行二维太阳系与手势识别。
+      </p></noscript
+    >
+    <script src="./app.js" defer></script>
+  </body>
+</html>
